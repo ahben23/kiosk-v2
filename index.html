@@ -2,28 +2,37 @@
 <html>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Family Kiosk</title>
 <style>
-body{margin:0;padding:16px;background:#111;color:#fff;font-family:sans-serif;font-size:20px}
-h1{font-size:48px;margin:0}
-h2{margin:0 0 8px;color:#8cf}
-.box{background:#222;border-radius:12px;padding:16px;margin-top:14px;white-space:pre-wrap;line-height:1.5}
-button{font-size:18px;padding:10px 20px;margin-top:14px}
-textarea{width:100%;box-sizing:border-box;font-size:18px;height:170px;margin-bottom:12px}
-#editor{display:none}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#111;color:#fff;font-family:sans-serif;font-size:2vw}
+.box{position:absolute;box-sizing:border-box;background:#222;border-radius:1vw;padding:1.2vw 1.5vw;overflow:auto;white-space:pre-wrap;line-height:1.35}
+h1{font-size:6vw;margin:0;line-height:1.1}
+h2{margin:0 0 .4vw;color:#8cf;font-size:2.2vw}
+#top{left:1%;top:1.5%;width:48.5%;height:22%}
+#wbox{left:50.5%;top:1.5%;width:48.5%;height:22%}
+#ebox{left:1%;top:25%;width:48.5%;height:31%}
+#mbox{left:1%;top:57.5%;width:48.5%;height:41%}
+#pbox{left:50.5%;top:25%;width:48.5%;height:50%;text-align:center}
+#jbox{left:50.5%;top:76.5%;width:48.5%;height:22%}
+#frame{position:absolute;left:1vw;right:1vw;top:4.2vw;bottom:1vw}
+#photo{width:100%;height:100%;object-fit:contain;display:none}
+button{font-size:1.5vw;padding:.4vw 1vw}
+#edit{position:absolute;right:1.5%;bottom:2.5%;opacity:.6}
+#editor{display:none;position:absolute;left:2%;top:2%;width:96%;height:96%;background:#333;z-index:2;white-space:normal}
+textarea{width:100%;box-sizing:border-box;font-size:2vw;height:14vw;margin-bottom:1vw}
 </style>
 </head>
 <body>
-<h1 id="clock"></h1>
-<div id="date"></div>
-<div class="box"><h2>Photos</h2><img id="photo" alt="" style="width:100%;max-height:420px;object-fit:contain;display:none"><div id="pmsg">No photos yet</div><input type="file" id="pick" accept="image/*" multiple><button onclick="clearPhotos()">Remove photos</button></div>
-<div class="box"><h2>Joke of the Day</h2><div id="joke"></div></div>
-<div class="box"><h2>Weather</h2><div id="weather">Loading...</div></div>
-<div class="box"><h2>Upcoming Events</h2><div id="events"></div></div>
-<div class="box"><h2>This Week's Menu</h2><div id="menu"></div></div>
-<button onclick="openEditor()">Edit</button>
-<div id="editor" class="box">Events<textarea id="eIn"></textarea>Menu<textarea id="mIn"></textarea><button onclick="save()">Save</button></div>
+<div class="box" id="top"><h1 id="clock"></h1><div id="date"></div></div>
+<div class="box" id="wbox"><h2>Today's Weather</h2><div id="weather">Loading...</div></div>
+<div class="box" id="ebox"><h2>Upcoming Events</h2><div id="events"></div></div>
+<div class="box" id="mbox"><h2>This Week's Menu</h2><div id="menu"></div></div>
+<div class="box" id="pbox"><h2>Photos</h2><div id="frame"><img id="photo" alt=""><div id="pmsg">No photos yet. Tap Edit to add some.</div></div></div>
+<div class="box" id="jbox"><h2>Joke of the Day</h2><div id="joke" style="padding-right:5vw"></div></div>
+<button id="edit" onclick="openEditor()">Edit</button>
+<div class="box" id="editor">Events<textarea id="eIn"></textarea>Menu<textarea id="mIn"></textarea>Add photos: <input type="file" id="pick" accept="image/*" multiple> <button onclick="clearPhotos()">Remove photos</button><br><br><button onclick="save()">Save and close</button></div>
 <script>
 // CHANGE THESE for your location
 var LAT = 21.38, LON = -157.93;
@@ -63,7 +72,7 @@ function sky(c) {
 function weather() {
   var x = new XMLHttpRequest();
   x.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
-    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&timezone=auto&forecast_days=5");
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&timezone=auto&forecast_days=1");
   x.onload = function () {
     try {
       var d = JSON.parse(x.responseText).daily, out = "";
