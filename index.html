@@ -17,6 +17,8 @@ textarea{width:100%;box-sizing:border-box;font-size:18px;height:170px;margin-bot
 <body>
 <h1 id="clock"></h1>
 <div id="date"></div>
+<div class="box"><h2>Photos</h2><img id="photo" alt="" style="width:100%;max-height:420px;object-fit:contain;display:none"><div id="pmsg">No photos yet</div><input type="file" id="pick" accept="image/*" multiple><button onclick="clearPhotos()">Remove photos</button></div>
+<div class="box"><h2>Joke of the Day</h2><div id="joke"></div></div>
 <div class="box"><h2>Weather</h2><div id="weather">Loading...</div></div>
 <div class="box"><h2>Upcoming Events</h2><div id="events"></div></div>
 <div class="box"><h2>This Week's Menu</h2><div id="menu"></div></div>
@@ -80,6 +82,79 @@ function weather() {
 show(); tick(); weather();
 setInterval(tick, 10000);
 setInterval(weather, 1800000);
+
+var jokes = [
+  "Why did the scarecrow win an award? He was outstanding in his field.",
+  "What do you call a fake noodle? An impasta.",
+  "Why can't a bicycle stand up by itself? It's two tired.",
+  "What do you call cheese that isn't yours? Nacho cheese.",
+  "Why did the math book look sad? It had too many problems.",
+  "What do you call a sleeping bull? A bulldozer.",
+  "Why don't eggs tell jokes? They'd crack each other up.",
+  "What did the ocean say to the beach? Nothing, it just waved.",
+  "Why did the cookie go to the doctor? It felt crummy.",
+  "What kind of tree fits in your hand? A palm tree.",
+  "How does a penguin build its house? Igloos it together.",
+  "Why did the banana go to the doctor? It wasn't peeling well.",
+  "What do you call a bear with no teeth? A gummy bear.",
+  "Why are fish so smart? They live in schools."
+];
+function joke() {
+  var d = new Date();
+  var n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  el("joke").textContent = jokes[n % jokes.length];
+}
+
+var photos = [], current = 0, db = null;
+function nextPhoto() {
+  var img = el("photo");
+  img.style.display = photos.length ? "block" : "none";
+  el("pmsg").style.display = photos.length ? "none" : "block";
+  if (photos.length) { img.src = photos[current % photos.length]; current++; }
+}
+function loadPhotos() {
+  try {
+    var req = indexedDB.open("kiosk", 1);
+    req.onupgradeneeded = function () { req.result.createObjectStore("photos", {autoIncrement: true}); };
+    req.onsuccess = function () {
+      db = req.result;
+      db.transaction("photos").objectStore("photos").openCursor().onsuccess = function (e) {
+        var c = e.target.result;
+        if (c) { photos.push(c.value); c["continue"](); } else { nextPhoto(); }
+      };
+    };
+  } catch (e) {}
+}
+function addPhoto(file) {
+  var r = new FileReader();
+  r.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      var c = document.createElement("canvas");
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      var data = c.toDataURL("image/jpeg", 0.8);
+      photos.push(data);
+      if (db) { db.transaction("photos", "readwrite").objectStore("photos").add(data); }
+      if (photos.length === 1) { nextPhoto(); }
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+el("pick").onchange = function () {
+  for (var i = 0; i < this.files.length; i++) { addPhoto(this.files[i]); }
+  this.value = "";
+};
+function clearPhotos() {
+  photos = []; current = 0;
+  if (db) { db.transaction("photos", "readwrite").objectStore("photos").clear(); }
+  nextPhoto();
+}
+joke(); loadPhotos();
+setInterval(joke, 60000);
+setInterval(nextPhoto, 15000);
 </script>
 </body>
 </html>
