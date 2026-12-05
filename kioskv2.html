@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Kiosk</title>
+<style>
+body{margin:0;padding:16px;background:#111;color:#fff;font-family:sans-serif;font-size:20px}
+h1{font-size:48px;margin:0}
+h2{margin:0 0 8px;color:#8cf}
+.box{background:#222;border-radius:12px;padding:16px;margin-top:14px;white-space:pre-wrap;line-height:1.5}
+button{font-size:18px;padding:10px 20px;margin-top:14px}
+textarea{width:100%;box-sizing:border-box;font-size:18px;height:170px;margin-bottom:12px}
+#editor{display:none}
+</style>
+</head>
+<body>
+<h1 id="clock"></h1>
+<div id="date"></div>
+<div class="box"><h2>Photos</h2><img id="photo" alt="" style="width:100%;max-height:420px;object-fit:contain;display:none"><div id="pmsg">No photos yet</div><input type="file" id="pick" accept="image/*" multiple><button onclick="clearPhotos()">Remove photos</button></div>
+<div class="box"><h2>Joke of the Day</h2><div id="joke"></div></div>
+<div class="box"><h2>Weather</h2><div id="weather">Loading...</div></div>
+<div class="box"><h2>Upcoming Events</h2><div id="events"></div></div>
+<div class="box"><h2>This Week's Menu</h2><div id="menu"></div></div>
+<button onclick="openEditor()">Edit</button>
+<div id="editor" class="box">Events<textarea id="eIn"></textarea>Menu<textarea id="mIn"></textarea><button onclick="save()">Save</button></div>
+<script>
+// CHANGE THESE for your location
+var LAT = 21.38, LON = -157.93;
+
+var events = "Sat - Add your event here\nSun - Add another event";
+var menu = "Mon - \nTue - \nWed - \nThu - \nFri - \nSat - \nSun - ";
+
+function el(id) { return document.getElementById(id); }
+try {
+  events = localStorage.getItem("events") || events;
+  menu = localStorage.getItem("menu") || menu;
+} catch (e) {}
+
+function show() { el("events").textContent = events; el("menu").textContent = menu; }
+function openEditor() { el("eIn").value = events; el("mIn").value = menu; el("editor").style.display = "block"; }
+function save() {
+  events = el("eIn").value; menu = el("mIn").value;
+  try { localStorage.setItem("events", events); localStorage.setItem("menu", menu); }
+  catch (e) { alert("This browser could not save your changes."); }
+  el("editor").style.display = "none"; show();
+}
+function tick() {
+  var d = new Date();
+  el("clock").textContent = d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+  el("date").textContent = d.toDateString();
+}
+function sky(c) {
+  if (c === 0) return "Clear";
+  if (c <= 3) return "Cloudy";
+  if (c <= 48) return "Fog";
+  if (c <= 67) return "Rain";
+  if (c <= 77) return "Snow";
+  if (c <= 82) return "Showers";
+  if (c <= 86) return "Snow showers";
+  return "Thunderstorms";
+}
+function weather() {
+  var x = new XMLHttpRequest();
+  x.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&timezone=auto&forecast_days=5");
+  x.onload = function () {
+    try {
+      var d = JSON.parse(x.responseText).daily, out = "";
+      for (var i = 0; i < d.time.length; i++) {
+        var p = d.time[i].split("-");
+        var day = new Date(p[0], p[1] - 1, p[2]).toDateString().slice(0, 3);
+        out += day + ": " + sky(d.weather_code[i]) + ", " + Math.round(d.temperature_2m_max[i]) + "\u00B0 / " +
+          Math.round(d.temperature_2m_min[i]) + "\u00B0, rain " + d.precipitation_probability_max[i] + "%\n";
+      }
+      el("weather").textContent = out;
+    } catch (e) { el("weather").textContent = "Weather unavailable"; }
+  };
+  x.onerror = function () { el("weather").textContent = "Weather unavailable. Check Wi-Fi."; };
+  x.send();
+}
+show(); tick(); weather();
+setInterval(tick, 10000);
+setInterval(weather, 1800000);
+
+var jokes = [
+  "Why did the scarecrow win an award? He was outstanding in his field.",
+  "What do you call a fake noodle? An impasta.",
+  "Why can't a bicycle stand up by itself? It's two tired.",
+  "What do you call cheese that isn't yours? Nacho cheese.",
+  "Why did the math book look sad? It had too many problems.",
+  "What do you call a sleeping bull? A bulldozer.",
+  "Why don't eggs tell jokes? They'd crack each other up.",
+  "What did the ocean say to the beach? Nothing, it just waved.",
+  "Why did the cookie go to the doctor? It felt crummy.",
+  "What kind of tree fits in your hand? A palm tree.",
+  "How does a penguin build its house? Igloos it together.",
+  "Why did the banana go to the doctor? It wasn't peeling well.",
+  "What do you call a bear with no teeth? A gummy bear.",
+  "Why are fish so smart? They live in schools."
+];
+function joke() {
+  var d = new Date();
+  var n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  el("joke").textContent = jokes[n % jokes.length];
+}
+
+var photos = [], current = 0, db = null;
+function nextPhoto() {
+  var img = el("photo");
+  img.style.display = photos.length ? "block" : "none";
+  el("pmsg").style.display = photos.length ? "none" : "block";
+  if (photos.length) { img.src = photos[current % photos.length]; current++; }
+}
+function loadPhotos() {
+  try {
+    var req = indexedDB.open("kiosk", 1);
+    req.onupgradeneeded = function () { req.result.createObjectStore("photos", {autoIncrement: true}); };
+    req.onsuccess = function () {
+      db = req.result;
+      db.transaction("photos").objectStore("photos").openCursor().onsuccess = function (e) {
+        var c = e.target.result;
+        if (c) { photos.push(c.value); c["continue"](); } else { nextPhoto(); }
+      };
+    };
+  } catch (e) {}
+}
+function addPhoto(file) {
+  var r = new FileReader();
+  r.onload = function () {
+    var img = new Image();
+    img.onload = function () {
+      var k = Math.min(1, 1280 / Math.max(img.width, img.height));
+      var c = document.createElement("canvas");
+      c.width = img.width * k; c.height = img.height * k;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      var data = c.toDataURL("image/jpeg", 0.8);
+      photos.push(data);
+      if (db) { db.transaction("photos", "readwrite").objectStore("photos").add(data); }
+      if (photos.length === 1) { nextPhoto(); }
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(file);
+}
+el("pick").onchange = function () {
+  for (var i = 0; i < this.files.length; i++) { addPhoto(this.files[i]); }
+  this.value = "";
+};
+function clearPhotos() {
+  photos = []; current = 0;
+  if (db) { db.transaction("photos", "readwrite").objectStore("photos").clear(); }
+  nextPhoto();
+}
+joke(); loadPhotos();
+setInterval(joke, 60000);
+setInterval(nextPhoto, 15000);
+</script>
+</body>
+</html>
