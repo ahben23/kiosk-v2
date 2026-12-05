@@ -63,7 +63,7 @@ function sky(c) {
 function weather() {
   var x = new XMLHttpRequest();
   x.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
-    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&timezone=auto&forecast_days=5");
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&timezone=auto&forecast_days=1");
   x.onload = function () {
     try {
       var d = JSON.parse(x.responseText).daily, out = "";
