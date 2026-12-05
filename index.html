@@ -8,49 +8,69 @@
 <style>
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#111;color:#fff;font-family:sans-serif;font-size:2vw}
 .box{position:absolute;box-sizing:border-box;background:#222;border-radius:1vw;padding:1.2vw 1.5vw;overflow:auto;white-space:pre-wrap;line-height:1.35}
-h1{font-size:6vw;margin:0;line-height:1.1}
+#date{font-size:2.7vw}
+h1{font-size:5.6vw;margin:0;line-height:1.1}
 h2{margin:0 0 .4vw;color:#8cf;font-size:2.2vw}
-#top{left:1%;top:1.5%;width:48.5%;height:22%}
-#wbox{left:50.5%;top:1.5%;width:48.5%;height:22%}
-#ebox{left:1%;top:25%;width:48.5%;height:31%}
-#mbox{left:1%;top:57.5%;width:48.5%;height:41%}
-#pbox{left:50.5%;top:25%;width:48.5%;height:50%;text-align:center}
-#jbox{left:50.5%;top:76.5%;width:48.5%;height:22%}
+#top{left:1%;top:1.5%;width:30%;height:22%}
+#wbox{left:1%;top:25%;width:30%;height:35%}
+#ebox{left:32%;top:1.5%;width:30%;height:60%}
+#mbox{left:32%;top:63%;width:30%;height:35.5%}
+#pbox{left:63%;top:1.5%;width:36%;height:97%;text-align:center}
+#jbox{left:1%;top:61.5%;width:30%;height:37%}
 #frame{position:absolute;left:1vw;right:1vw;top:4.2vw;bottom:1vw}
 #photo{width:100%;height:100%;object-fit:contain;display:none}
 button{font-size:1.5vw;padding:.4vw 1vw}
 #edit{position:absolute;right:1.5%;bottom:2.5%;opacity:.6}
 #editor{display:none;position:absolute;left:2%;top:2%;width:96%;height:96%;background:#333;z-index:2;white-space:normal}
 textarea{width:100%;box-sizing:border-box;font-size:2vw;height:14vw;margin-bottom:1vw}
+#events{line-height:1.3}
 </style>
 </head>
 <body>
 <div class="box" id="top"><h1 id="clock"></h1><div id="date"></div></div>
 <div class="box" id="wbox"><h2>Today's Weather</h2><div id="weather">Loading...</div></div>
-<div class="box" id="ebox"><h2>Upcoming Events</h2><div id="events"></div></div>
-<div class="box" id="mbox"><h2>This Week's Menu</h2><div id="menu"></div></div>
+<div class="box" id="ebox"><h2>Chores</h2><div id="events"></div></div>
+<div class="box" id="mbox"><h2>Meal Ideas</h2><div id="menu"></div></div>
 <div class="box" id="pbox"><h2>Photos</h2><div id="frame"><img id="photo" alt=""><div id="pmsg">No photos yet. Tap Edit to add some.</div></div></div>
 <div class="box" id="jbox"><h2>Joke of the Day</h2><div id="joke" style="padding-right:5vw"></div></div>
 <button id="edit" onclick="openEditor()">Edit</button>
-<div class="box" id="editor">Events<textarea id="eIn"></textarea>Menu<textarea id="mIn"></textarea>Add photos: <input type="file" id="pick" accept="image/*" multiple> <button onclick="clearPhotos()">Remove photos</button><br><br><button onclick="save()">Save and close</button></div>
+<div class="box" id="editor">Chores<textarea id="eIn"></textarea>Meal list (one per line)<textarea id="mIn"></textarea>Add photos: <input type="file" id="pick" accept="image/*" multiple> <button onclick="clearPhotos()">Remove photos</button><br><br><button onclick="save()">Save and close</button></div>
 <script>
 // CHANGE THESE for your location
 var LAT = 21.38, LON = -157.93;
 
-var events = "Sat - Add your event here\nSun - Add another event";
-var menu = "Mon - \nTue - \nWed - \nThu - \nFri - \nSat - \nSun - ";
+var chores = "DAILY\n\u2022 Dishes\n\u2022 Refill water bottles\n\u2022 Trash\nWEEKLY\n\u2022 Floors\n\u2022 Bathrooms\n\u2022 Laundry\nEVERY 2 WEEKS\n\u2022 Cut grass\n\u2022 Wash car\n\u2022 Give Sandy a bath";
+var meals = "Chicken curry\nChicken cacciatore\nBBQ ribs\nPot roast\nBBQ chicken\nKalbi ribs\nChicken Alfredo\nAdobo\nPork belly\nKorean night\nSinigang\nBeef steak\nSpaghetti\nBaked salmon\nTaco night\nRibeye steak\nChicken katsu\nBeef broccoli\nTeriyaki chicken\nKalua pork and cabbage\nGarlic shrimp\nLoco moco\nChicken tinola\nKare-kare\nPancit\nLumpia and fried rice\nBulgogi\nKimchi jjigae\nBeef stew\nLasagna\nShoyu chicken\nMiso butterfish\nChicken fajitas\nBurger night\nHomemade pizza";
 
 function el(id) { return document.getElementById(id); }
 try {
-  events = localStorage.getItem("events") || events;
-  menu = localStorage.getItem("menu") || menu;
+  chores = localStorage.getItem("chores") || chores;
+  meals = localStorage.getItem("meals") || meals;
 } catch (e) {}
 
-function show() { el("events").textContent = events; el("menu").textContent = menu; }
-function openEditor() { el("eIn").value = events; el("mIn").value = menu; el("editor").style.display = "block"; }
+function showMeals() {
+  var list = meals.split("\n").filter(function (m) { return m.trim(); });
+  if (!list.length) { el("menu").textContent = "Tap Edit to add meals"; return; }
+  var d = new Date();
+  var block = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000 / 3);
+  var groups = Math.ceil(list.length / 5);
+  var seed = Math.floor(block / groups) % 2147483646 + 1;
+  for (var i = list.length - 1; i > 0; i--) {
+    seed = seed * 16807 % 2147483647;
+    var j = Math.floor(seed / 2147483647 * (i + 1));
+    var t = list[i]; list[i] = list[j]; list[j] = t;
+  }
+  var out = [];
+  for (var k = 0; k < Math.min(5, list.length); k++) {
+    out.push("\u2022 " + list[((block % groups) * 5 + k) % list.length]);
+  }
+  el("menu").textContent = out.join("\n");
+}
+function show() { el("events").textContent = chores; showMeals(); }
+function openEditor() { el("eIn").value = chores; el("mIn").value = meals; el("editor").style.display = "block"; }
 function save() {
-  events = el("eIn").value; menu = el("mIn").value;
-  try { localStorage.setItem("events", events); localStorage.setItem("menu", menu); }
+  chores = el("eIn").value; meals = el("mIn").value;
+  try { localStorage.setItem("chores", chores); localStorage.setItem("meals", meals); }
   catch (e) { alert("This browser could not save your changes."); }
   el("editor").style.display = "none"; show();
 }
@@ -94,19 +114,57 @@ setInterval(weather, 1800000);
 
 var jokes = [
   "Why did the scarecrow win an award? He was outstanding in his field.",
+  "Anong sabi ng zero sa eight? \"Ganda ng belt mo!\"\n(Nice belt!)",
+  "Why did the WiFi break up with the tablet? There was no connection.",
+  "My back went out more than I did this weekend.",
   "What do you call a fake noodle? An impasta.",
+  "Bakit malungkot ang kalendaryo? Kasi bilang na ang araw niya.\n(Its days are numbered.)",
+  "Me: Clean your room. Teen: Bet. The room, 3 days later: still not bet.",
+  "Adulting is mostly asking \"What do you want for dinner?\" until the end of time.",
   "Why can't a bicycle stand up by itself? It's two tired.",
+  "Anong tawag sa baboy na marunong mag-karate? Pork chop!",
+  "Why was the math test so sus? It had too many unknowns.",
+  "I don't need an alarm clock. I have bills.",
   "What do you call cheese that isn't yours? Nacho cheese.",
+  "Anong key ang hindi nakakabukas ng pinto? Monkey!",
+  "My phone is at 1% and so is my will to find the charger. Very low-key crisis.",
+  "Nothing says party like canceled plans and pajamas by 7.",
   "Why did the math book look sad? It had too many problems.",
+  "Anong sabi ng kape sa asukal? \"Kung wala ka, ang pait ng buhay ko.\"\n(Without you, my life is bitter.)",
+  "That homework is not going to do itself. No cap.",
+  "I finally got eight hours of sleep. It took me three days.",
   "What do you call a sleeping bull? A bulldozer.",
+  "Bakit hindi nag-aaway ang kanin at adobo? Kasi bagay sila.\n(They're a perfect match.)",
+  "Why did the teenager bring a ladder to school? To level up.",
+  "My favorite childhood memory is my back not hurting.",
   "Why don't eggs tell jokes? They'd crack each other up.",
+  "Anong sabi ng stamp sa sobre? \"Dikit lang ako sa 'yo.\"\n(I'll stick with you.)",
+  "Asked my teen how school was. Got the full director's cut: \"Mid.\"",
+  "I opened the fridge five times hoping for new options. Same cast, no new episodes.",
   "What did the ocean say to the beach? Nothing, it just waved.",
+  "Tita greeting, level 1: \"Ang laki mo na!\" Level 2: \"May jowa ka na ba?\"\n(Got a partner yet?)",
+  "Chores done without being asked? That's some serious main character energy.",
+  "Treat yourself, they said. So I bought the good sponges.",
   "Why did the cookie go to the doctor? It felt crummy.",
+  "\"Five minutes na lang,\" said every Filipino who hasn't showered yet.",
+  "Why don't skeletons post selfies? They've got no body to tag.",
+  "I came, I saw, I forgot why I walked into this room.",
   "What kind of tree fits in your hand? A palm tree.",
+  "The ice cream tub in a Filipino freezer: 10% hope, 90% frozen fish.",
+  "The dishes saw you walk past. Not very skibidi of you.",
+  "Remember burning CDs? Our playlists took real commitment.",
   "How does a penguin build its house? Igloos it together.",
+  "Mom: \"Pag ako ang naghanap at nakita ko...\" The lost item: suddenly appears.\n(If I look and find it...)",
+  "POV: You said \"I'm not hungry,\" then someone opened a bag of chips.",
+  "My laundry has three stages: washing, drying, and living on the chair.",
   "Why did the banana go to the doctor? It wasn't peeling well.",
+  "Why is the rice cooker the family MVP? It never takes a day off.",
+  "Sandy heard the word \"bath\" and has left the chat.",
+  "You know you're grown when a new vacuum is the highlight of the week.",
   "What do you call a bear with no teeth? A gummy bear.",
-  "Why are fish so smart? They live in schools."
+  "Why are fish so smart? They live in schools.",
+  "Why did the golfer bring two pairs of pants? In case he got a hole in one.",
+  "What do you call a dog magician? A labracadabrador."
 ];
 function joke() {
   var d = new Date();
@@ -162,8 +220,9 @@ function clearPhotos() {
   nextPhoto();
 }
 joke(); loadPhotos();
+setInterval(showMeals, 60000);
 setInterval(joke, 60000);
-setInterval(nextPhoto, 15000);
+setInterval(nextPhoto, 300000);
 </script>
 </body>
 </html>
