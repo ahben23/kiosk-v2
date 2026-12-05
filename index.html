@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Kiosk</title>
+<style>
+body{margin:0;padding:16px;background:#111;color:#fff;font-family:sans-serif;font-size:20px}
+h1{font-size:48px;margin:0}
+h2{margin:0 0 8px;color:#8cf}
+.box{background:#222;border-radius:12px;padding:16px;margin-top:14px;white-space:pre-wrap;line-height:1.5}
+button{font-size:18px;padding:10px 20px;margin-top:14px}
+textarea{width:100%;box-sizing:border-box;font-size:18px;height:170px;margin-bottom:12px}
+#editor{display:none}
+</style>
+</head>
+<body>
+<h1 id="clock"></h1>
+<div id="date"></div>
+<div class="box"><h2>Weather</h2><div id="weather">Loading...</div></div>
+<div class="box"><h2>Upcoming Events</h2><div id="events"></div></div>
+<div class="box"><h2>This Week's Menu</h2><div id="menu"></div></div>
+<button onclick="openEditor()">Edit</button>
+<div id="editor" class="box">Events<textarea id="eIn"></textarea>Menu<textarea id="mIn"></textarea><button onclick="save()">Save</button></div>
+<script>
+// CHANGE THESE for your location
+var LAT = 21.38, LON = -157.93;
+
+var events = "Sat - Add your event here\nSun - Add another event";
+var menu = "Mon - \nTue - \nWed - \nThu - \nFri - \nSat - \nSun - ";
+
+function el(id) { return document.getElementById(id); }
+try {
+  events = localStorage.getItem("events") || events;
+  menu = localStorage.getItem("menu") || menu;
+} catch (e) {}
+
+function show() { el("events").textContent = events; el("menu").textContent = menu; }
+function openEditor() { el("eIn").value = events; el("mIn").value = menu; el("editor").style.display = "block"; }
+function save() {
+  events = el("eIn").value; menu = el("mIn").value;
+  try { localStorage.setItem("events", events); localStorage.setItem("menu", menu); }
+  catch (e) { alert("This browser could not save your changes."); }
+  el("editor").style.display = "none"; show();
+}
+function tick() {
+  var d = new Date();
+  el("clock").textContent = d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+  el("date").textContent = d.toDateString();
+}
+function sky(c) {
+  if (c === 0) return "Clear";
+  if (c <= 3) return "Cloudy";
+  if (c <= 48) return "Fog";
+  if (c <= 67) return "Rain";
+  if (c <= 77) return "Snow";
+  if (c <= 82) return "Showers";
+  if (c <= 86) return "Snow showers";
+  return "Thunderstorms";
+}
+function weather() {
+  var x = new XMLHttpRequest();
+  x.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=fahrenheit&timezone=auto&forecast_days=5");
+  x.onload = function () {
+    try {
+      var d = JSON.parse(x.responseText).daily, out = "";
+      for (var i = 0; i < d.time.length; i++) {
+        var p = d.time[i].split("-");
+        var day = new Date(p[0], p[1] - 1, p[2]).toDateString().slice(0, 3);
+        out += day + ": " + sky(d.weather_code[i]) + ", " + Math.round(d.temperature_2m_max[i]) + "\u00B0 / " +
+          Math.round(d.temperature_2m_min[i]) + "\u00B0, rain " + d.precipitation_probability_max[i] + "%\n";
+      }
+      el("weather").textContent = out;
+    } catch (e) { el("weather").textContent = "Weather unavailable"; }
+  };
+  x.onerror = function () { el("weather").textContent = "Weather unavailable. Check Wi-Fi."; };
+  x.send();
+}
+show(); tick(); weather();
+setInterval(tick, 10000);
+setInterval(weather, 1800000);
+</script>
+</body>
+</html>
